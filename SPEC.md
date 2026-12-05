@@ -1,6 +1,6 @@
 # SPEC.md — NofyMe
 
-**Versão:** 1.1.3 · **Atualizado em:** 10/11/2026
+**Versão:** 1.1.4 · **Atualizado em:** 05/12/2026
 
 App desktop Windows para notificações personalizadas (pop-up na tela, notificações
 nativas do Windows e balão compacto), com gatilhos de tempo/horário e opção de
@@ -119,8 +119,12 @@ Na lista:
 
 - **Iniciar com o Windows** — grava/remove a linha "NofyMe" em
   `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (por usuário, sem admin),
-  com o argumento `--startup` para abrir em segundo plano. Entradas antigas sem
-  o argumento são migradas na instalação/ao abrir o app.
+  com o argumento `--startup` para abrir em segundo plano. **Abrir o `.exe` ou o
+  atalho manualmente mostra a janela; somente o início pelo Windows fica oculto.**
+  A cada abertura o app confere a entrada e a corrige se estiver sem o argumento
+  ou apontando para uma cópia antiga do `.exe`; a instalação também migra a
+  entrada. Uma entrada existente é preservada mesmo se a configuração estiver
+  dessincronizada, e o interruptor passa a refletir o Registro.
 - **Notificar ao ligar** — permite que gatilhos "Ao iniciar o Windows" disparem.
 - **Tempo na tela** — padrão do pop-up, 1–60 s (padrão **6 s**); cada lembrete
   pode sobrescrever.
@@ -200,15 +204,25 @@ Evidência: `dotnet test` → "Com falha: 0, Aprovado: 36, Total: 36".
   manualmente. Moldura branca eliminada (`window == client`, inset 0).
 - Temas: pop-up e balão renderizados nos 4 temas; cores resolvidas batem com a
   paleta (`popup_painel`, `balao_preenchimento`, `balao_texto`).
-- Pacotes 1.1.3 gerados:
-  - `dist\NofyMe-Setup-1.1.3.exe` — 53.089.745 bytes;
-  - `dist\NofyMe-1.1.3-portatil.zip` — 72.196.887 bytes.
-- Instalação silenciosa testada: 1.1.2 → 1.1.3, código de saída 0, app **não**
-  abriu. Nenhum dado foi apagado pelo instalador: `notifications.json` seguiu
-  vazio e o histórico foi preservado.
-- **Início com o Windows em segundo plano**: o portátil 1.1.3 executado com
-  `--startup` ficou 10 s + 30 s sem janela (`MainWindowHandle = 0`) e disparou
-  normalmente; cliques normais no `.exe` continuam mostrando a janela.
+- Pacotes 1.1.4 gerados:
+  - `dist\NofyMe-Setup-1.1.4.exe` — 53.066.786 bytes;
+  - `dist\NofyMe-1.1.4-portatil.zip` — 72.197.538 bytes.
+- Instalação silenciosa testada: **1.1.3 → 1.1.4 por cima**, sem desinstalar,
+  código de saída 0, app **não** abriu. Nenhum dado foi apagado pelo instalador:
+  `notifications.json` seguiu vazio e o histórico foi preservado.
+- **Início com o Windows em segundo plano (1.1.4)**: verificado no build Release,
+  no portátil single-file e no app instalado:
+  - abertura normal do `.exe`/atalho → janela principal visível;
+  - abertura com `--startup` → **nenhuma janela visível** (só bandeja, processo
+    vivo);
+  - entrada antiga sem `--startup` → corrigida automaticamente para
+    `"<exe atual>" --startup`;
+  - entrada apontando para um caminho antigo → corrigida para o `.exe` atual;
+  - estado final no app instalado:
+    `"C:\Users\...\AppData\Local\Programs\NofyMe\NofyMe.exe" --startup` e
+    `StartWithWindows: true`.
+- Testes automáticos: **47/47 aprovados** (inclui `StartupArgsTests`: variações
+  de argumento e comando do Registro).
 - **Desempenho em segundo plano** (portátil Release, oculto, ocioso):
   - CPU: **0,016 s em 30 s** → **0,003 % de 16 núcleos**;
   - memória: **138,2 MB** de working set / **83,4 MB** privada, com variação de
@@ -216,8 +230,8 @@ Evidência: `dotnet test` → "Com falha: 0, Aprovado: 36, Total: 36".
   - 16 threads e 656 handles estáveis.
   Conclusão: não está pesado; o consumo é compatível com um app WPF em bandeja,
   sem uso relevante de CPU enquanto ocioso.
-- Publicação: tag `v1.1.3`, branch `main` sincronizada.
-  Release: https://github.com/LaCharlynn/NofyMe/releases/tag/v1.1.3
+- Publicação: tag `v1.1.4`, branch `main` sincronizada.
+  Release: https://github.com/LaCharlynn/NofyMe/releases/tag/v1.1.4
   (instalador e portátil anexados e verificados).
 
 ---

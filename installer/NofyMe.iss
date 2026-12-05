@@ -2,7 +2,7 @@
 ; Instala por usuário, sem exigir administrador. Mantém os dados em %APPDATA%\NofyMe.
 
 #define AppName "NofyMe"
-#define AppVersion "1.1.3"
+#define AppVersion "1.1.4"
 #define AppExe "NofyMe.exe"
 
 [Setup]

@@ -34,8 +34,7 @@ public partial class App : System.Windows.Application
     protected override void OnStartup(StartupEventArgs e)
     {
         // iniciado pelo Windows (Run) em vez de um clique do usuário
-        var startHidden = e.Args.Any(a =>
-            string.Equals(a, "--startup", StringComparison.OrdinalIgnoreCase));
+        var startHidden = StartupArgs.IsStartupLaunch(e.Args);
 
         // instância única: a segunda apenas traz a primeira para a frente
         _instanceMutex = new Mutex(initiallyOwned: true, MutexName, out var isFirst);
@@ -62,7 +61,17 @@ public partial class App : System.Windows.Application
         };
 
         AppState.Load();
-        AutoStartService.AddStartupArgumentIfMissing();
+
+        // Se já existe entrada de autostart (de uma versão anterior, por exemplo),
+        // ela é preservada e consertada para abrir em segundo plano. Mantém o
+        // interruptor da interface coerente com o Registro.
+        if (AutoStartService.EnsureRegistration(AppState.Settings.StartWithWindows) &&
+            !AppState.Settings.StartWithWindows)
+        {
+            AppState.Settings.StartWithWindows = true;
+            AppState.SaveSettings();
+        }
+
         ThemeManager.Apply(AppState.Settings.ThemeName);
 
         TrayService.Initialize();

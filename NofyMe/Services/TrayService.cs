@@ -145,7 +145,7 @@ public static class TrayService
 public static class AutoStartService
 {
     private const string KeyName = "NofyMe";
-    private const string StartupArgument = "--startup";
+    private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     public static bool IsEnabled()
     {
@@ -161,9 +161,9 @@ public static class AutoStartService
         {
             if (enable)
             {
-                var exe = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+                var exe = CurrentExePath();
                 if (string.IsNullOrEmpty(exe)) return;
-                key.SetValue(KeyName, $"\"{exe}\" {StartupArgument}");
+                key.SetValue(KeyName, BuildCommand(exe), Microsoft.Win32.RegistryValueKind.String);
             }
             else
             {
@@ -177,29 +177,66 @@ public static class AutoStartService
     }
 
     /// <summary>
-    /// Entradas criadas antes da 1.1.3 apontavam só para o .exe; acrescenta o
-    /// argumento para que o próximo início do Windows abra o app oculto.
-    /// Não cria a entrada se ela não existir (respeita quem desativou).
+    /// Mantém a entrada do Registro coerente em todo início. Sempre grava o
+    /// caminho atual com --startup (conserta entradas antigas, sem o argumento
+    /// ou apontando para outra cópia do .exe). Se já existir uma entrada do
+    /// NofyMe, ela é preservada mesmo que a configuração esteja dessincronizada:
+    /// quem desliga de verdade é o interruptor (que chama <see cref="Set"/>).
+    /// Assim, abrir o .exe mostra a janela e só o início pelo Windows fica oculto.
     /// </summary>
-    public static void AddStartupArgumentIfMissing()
+    /// <returns>True quando existe (ou foi criada) uma entrada ativa.</returns>
+    public static bool EnsureRegistration(bool enabled)
     {
         using var key = OpenRunKey(writable: true);
-        if (key?.GetValue(KeyName) is not string value) return;
-        if (value.Contains(StartupArgument, StringComparison.OrdinalIgnoreCase)) return;
+        if (key == null) return false;
 
         try
         {
-            var exe = System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
-            if (string.IsNullOrEmpty(exe)) return;
-            key.SetValue(KeyName, $"\"{exe}\" {StartupArgument}");
+            var existing = key.GetValue(KeyName) as string;
+            var hasOurEntry = existing?.Contains("NofyMe", StringComparison.OrdinalIgnoreCase) == true;
+
+            // desligado e sem entrada: nada a fazer (respeita quem desativou)
+            if (!enabled && !hasOurEntry) return false;
+
+            var exe = CurrentExePath();
+            if (string.IsNullOrEmpty(exe)) return hasOurEntry;
+
+            var desired = BuildCommand(exe);
+            if (!string.Equals(existing, desired, StringComparison.OrdinalIgnoreCase))
+                key.SetValue(KeyName, desired, Microsoft.Win32.RegistryValueKind.String);
+
+            return true;
         }
         catch
         {
-            // sem permissão: o app continua funcionando, só abre visível no próximo boot
+            // sem permissão: o app continua funcionando; a próxima abertura tenta de novo
+            return false;
         }
     }
 
-    private static Microsoft.Win32.RegistryKey? OpenRunKey(bool writable = false) =>
-        Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
-            @"Software\Microsoft\Windows\CurrentVersion\Run", writable);
+    /// <summary>Comando gravado no Registro: "caminho do .exe" --startup.</summary>
+    public static string BuildCommand(string exePath) =>
+        $"\"{exePath}\" {StartupArgs.StartupFlag}";
+
+    private static string? CurrentExePath()
+    {
+        var path = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(path)) return path;
+        return System.Diagnostics.Process.GetCurrentProcess().MainModule?.FileName;
+    }
+
+    private static Microsoft.Win32.RegistryKey? OpenRunKey(bool writable = false)
+    {
+        try
+        {
+            var currentUser = Microsoft.Win32.Registry.CurrentUser;
+            return writable
+                ? currentUser.CreateSubKey(RunKeyPath)
+                : currentUser.OpenSubKey(RunKeyPath);
+        }
+        catch
+        {
+            return null;
+        }
+    }
 }
